@@ -1,0 +1,59 @@
+﻿# Nombre visible del workflow en la pestaña Actions.
+name: SGU - Continuous Integration
+
+# Eventos que inician las validaciones automáticas.
+on:
+  # Ejecutar validaciones cuando se abra o actualice un Pull Request.
+  pull_request:
+    # Limitar la validación de PR a la rama principal.
+    branches: [main]
+  # Ejecutar validaciones cuando se publique un commit en main.
+  push:
+    # Limitar el evento push a la rama principal.
+    branches: [main]
+  # Permitir iniciar manualmente el workflow desde GitHub Actions.
+  workflow_dispatch:
+
+# Definir permisos predeterminados mínimos para el token del workflow.
+permissions:
+  # Permitir leer el contenido del repositorio para hacer checkout.
+  contents: read
+
+# Declarar los trabajos que forman parte de la integración continua.
+jobs:
+  # Identificador del trabajo de validación.
+  quality-and-test:
+    # Usar un runner Linux hospedado por GitHub.
+    runs-on: ubuntu-latest
+    # Definir los pasos que se ejecutarán en orden.
+    steps:
+      # Descargar al runner el commit exacto que activó el workflow.
+      - name: Checkout repository
+        # Acción oficial que obtiene el código del repositorio.
+        uses: actions/checkout@v4
+
+      # Preparar el runtime Node.js requerido por el proyecto.
+      - name: Setup Node.js 24
+        # Acción oficial para instalar y configurar Node.js.
+        uses: actions/setup-node@v4
+        # Entregar parámetros de configuración a la acción.
+        with:
+          # Seleccionar la versión mayor de Node.js 24.
+          node-version: 24
+          # Activar caché de npm basada en el lockfile.
+          cache: npm
+
+      # Instalar exactamente las dependencias registradas en package-lock.json.
+      - name: Install locked dependencies
+        # Ejecutar npm ci para una instalación reproducible en CI.
+        run: npm ci
+
+      # Validar la sintaxis y las reglas del contrato OpenAPI.
+      - name: Validate OpenAPI contract
+        # Ejecutar Redocly CLI sin instalarlo globalmente.
+        run: npx --yes @redocly/cli lint docs/openapi.yaml
+
+      # Ejecutar la suite automatizada definida en package.json.
+      - name: Run automated tests
+        # El script test del proyecto ejecuta node --test.
+        run: npm test

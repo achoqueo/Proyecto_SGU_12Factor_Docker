@@ -1,0 +1,62 @@
+﻿# Nombre visible del workflow en GitHub Actions.
+name: Publish Docker Image to GHCR
+# Disparar solo cuando se haga push a main o de forma manual.
+on:
+# Evento de actualización de ramas.
+push:
+# Autorizar únicamente la rama principal main.
+branches: [main]
+# Permitir ejecución manual controlada desde la interfaz de GitHub.
+workflow_dispatch:
+# Principio de mínimo privilegio: solo lectura por defecto.
+permissions:
+# Permitir leer el código del repositorio.
+contents: read
+# Trabajos definidos en el workflow.
+jobs:
+# Job encargado de construir y publicar la imagen en GHCR.
+publish:
+# Ejecutar en runner Linux hospedado por GitHub.
+runs-on: ubuntu-latest
+# Permisos exclusivos para este job de publicación.
+permissions:
+  # Permitir leer el código.
+  contents: read
+  # Permitir publicar paquetes en GitHub Container Registry.
+  packages: write
+# Pasos secuenciales del job.
+steps:
+  # Descargar el código del commit exacto.
+  - name: Checkout repository
+    # Acción oficial de checkout.
+    uses: actions/checkout@v4
+  # Configurar Docker Buildx para construir la imagen.
+  - name: Set up Docker Buildx
+    # Acción oficial para habilitar Buildx.
+    uses: docker/setup-buildx-action@v3
+  # Iniciar sesión en GHCR usando el token automático del workflow.
+  - name: Log in to GHCR
+    # Acción oficial de autenticación Docker.
+    uses: docker/login-action@v3
+    # Parámetros de inicio de sesión.
+    with:
+      # Registry de destino.
+      registry: ghcr.io
+      # Usuario que ejecuta el workflow.
+      username: ${{ github.actor }}
+      # Token efímero proporcionado por GitHub.
+      password: ${{ secrets.GITHUB_TOKEN }}
+  # Construir la imagen Docker y subirla con tag SHA inmutable.
+  - name: Build and push Docker image
+    # Identificador para leer outputs como el digest.
+    id: build-and-push
+    # Acción oficial para construir y publicar imágenes.
+    uses: docker/build-push-action@v6
+    # Parámetros de construcción y publicación.
+    with:
+      # Usar la raíz del repositorio como contexto.
+      context: .
+      # Publicar la imagen en el registry.
+      push: true
+      # Etiquetar con el SHA completo del commit.
+      tags: ghcr.io/achoqueo/sgu-api:${{ github.sha }}
